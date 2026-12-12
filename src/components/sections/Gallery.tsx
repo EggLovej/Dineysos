@@ -44,6 +44,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
     const delta = event.clientX - pointer.current.start;
     if (Math.abs(delta) > 6) dragged.current = true;
     if (dragged.current) {
+      event.currentTarget.dataset.dragging = "true";
       event.currentTarget.style.setProperty("--drag", Math.max(-120, Math.min(120, delta)) + "px");
     }
   }
@@ -52,6 +53,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
     if (pointer.current?.id !== event.pointerId) return;
     const delta = event.clientX - pointer.current.start;
     pointer.current = null;
+    delete event.currentTarget.dataset.dragging;
     event.currentTarget.style.removeProperty("--drag");
     if (event.type === "pointerup" && Math.abs(delta) >= 36) {
       dragged.current = true;
@@ -81,12 +83,13 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
               return (
                 <button
                   key={key}
-                  ref={center ? active : undefined}
                   aria-label={[label, slides[index].alt].filter(Boolean).join(", ")}
                   className={styles.card}
                   data-offset={offset}
+                  ref={center ? active : undefined}
                   tabIndex={center ? 0 : -1}
                   type="button"
+                  onPointerDown={startDrag}
                   onClick={(event) => {
                     if (event.detail && dragged.current) return;
                     if (center) setOpen(true);
@@ -98,7 +101,6 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
                     move(event.key === "ArrowLeft" ? -1 : 1);
                     requestAnimationFrame(() => active.current?.focus({ preventScroll: true }));
                   }}
-                  onPointerDown={startDrag}
                 >
                   <Image
                     fill
@@ -134,12 +136,12 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
             </div>
           )}
           <Lightbox
-            open={open}
             captions={{ descriptionTextAlign: "center" }}
             carousel={{ finite: count === 1, preload: 1 }}
             close={() => setOpen(false)}
             controller={{ closeOnBackdropClick: true }}
             index={current}
+            open={open}
             plugins={[Captions]}
             slides={slides}
             labels={{

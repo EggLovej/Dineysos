@@ -1,9 +1,10 @@
 .gallery {
-  --card-width: min(32vw, 420px);
+  --card-width: min(32vw, clamp(300px, 46svh, 420px));
+  --step: clamp(61%, 19.5vw, 75%);
   --frame: clamp(5px, 0.64vw, 9px);
   text-align: center;
   overflow: clip;
-  padding: clamp(2.25rem, 4vw, 4rem) 0 2.5rem;
+  padding: clamp(1.5rem, 3.5svh, 4rem) 0 2.5rem;
   color: var(--blue);
 }
 
@@ -11,7 +12,7 @@
   position: relative;
   display: inline-block;
   margin: 0 0 0.45em;
-  font-size: clamp(3.25rem, 7vw, 6rem);
+  font-size: clamp(3.25rem, min(7vw, 9svh), 6rem);
   line-height: 1;
 }
 
@@ -19,11 +20,13 @@
   content: "";
   position: absolute;
   top: 0;
-  left: 100%;
+  left: 101%;
   width: 0.62em;
   height: 0.62em;
   background: var(--blue);
-  mask: url("/images/svg/heroicons/cursor-arrow-rays.svg") 84% 0 / 245% no-repeat;
+  /* Show just the three upper-right rays of the icon. */
+  border-bottom-left-radius: 85%;
+  mask: url("/images/svg/heroicons/cursor-arrow-rays.svg") 79% 0 / 210% no-repeat;
   transform: rotate(-8deg);
 }
 
@@ -35,7 +38,11 @@
   touch-action: pan-y pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
-  transform: translateX(var(--drag, 0px));
+}
+
+.fan[data-dragging] .card {
+  cursor: grabbing;
+  transition: none;
 }
 
 .card {
@@ -48,7 +55,8 @@
   border: var(--frame) solid white;
   border-radius: calc(2.6 * var(--frame));
   box-shadow: 0 4px 15px rgb(89 47 15 / 18%);
-  transform: translate(var(--x), var(--y)) rotate(var(--angle)) scale(var(--scale));
+  transform: translate(calc(var(--x) + var(--drag, 0px)), var(--y)) rotate(var(--angle))
+    scale(var(--scale));
   transition:
     transform 380ms cubic-bezier(0.2, 0.75, 0.25, 1),
     box-shadow 200ms;
@@ -67,7 +75,7 @@
 
 .card[data-offset="-1"],
 .card[data-offset="1"] {
-  --x: 61%;
+  --x: var(--step);
   --y: 4%;
   --angle: 6deg;
   --scale: 0.94;
@@ -75,13 +83,13 @@
 }
 
 .card[data-offset="-1"] {
-  --x: -61%;
+  --x: calc(-1 * var(--step));
   --angle: -6deg;
 }
 
 .card[data-offset="-2"],
 .card[data-offset="2"] {
-  --x: 119%;
+  --x: calc(1.96 * var(--step));
   --y: 12%;
   --angle: 12deg;
   --scale: 0.86;
@@ -89,7 +97,7 @@
 }
 
 .card[data-offset="-2"] {
-  --x: -119%;
+  --x: calc(-1.96 * var(--step));
   --angle: -12deg;
 }
 
