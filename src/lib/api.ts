@@ -87,7 +87,7 @@ export async function fetchEventBySlug(slug: string): Promise<Event | null> {
 }
 
 export async function fetchGalleryImages() {
-  return client.fetch(`*[_type == "galleryImage"] | order(order asc) {
+  return client.fetch(`*[_type == "galleryImage" && defined(image.asset->url)] | order(order asc, _id asc) {
   _id,
   "imageUrl": image.asset->url,
   "width": image.asset->metadata.dimensions.width,

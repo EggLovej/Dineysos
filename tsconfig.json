@@ -15,8 +15,7 @@
     "jsxImportSource": "react",
     "incremental": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@splidejs/react-splide": ["./node_modules/@splidejs/react-splide/dist/types/index.d.ts"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],

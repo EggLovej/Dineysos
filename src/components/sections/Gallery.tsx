@@ -1,124 +1,159 @@
-import { Splide, SplideSlide } from "@splidejs/react-splide";
-import "@splidejs/react-splide/css";
 import Image from "next/image";
 import { useRouter } from "next/router";
 import { useTranslation } from "next-i18next";
-import { useState } from "react";
-import { Lightbox, SlideImage } from "yet-another-react-lightbox";
+import { useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
+import { Lightbox } from "yet-another-react-lightbox";
+import Captions from "yet-another-react-lightbox/plugins/captions";
 import "yet-another-react-lightbox/styles.css";
+import "yet-another-react-lightbox/plugins/captions.css";
 
-import useIsMobile from "@/hooks/useIsMobile";
+import { cardLoader, galleryCards, gallerySlide } from "@/lib/gallery";
 import styles from "@/styles/sections/Gallery.module.css";
-import { GalleryImage } from "@/types/galleryImage";
+import type { GalleryImage } from "@/types/galleryImage";
 
-type GalleryProps = {
-  images: GalleryImage[];
-};
-
-type CustomSlide = SlideImage & {
-  description?: string;
-};
-
-export default function Gallery({ images }: GalleryProps) {
+export default function Gallery({ images }: { images: GalleryImage[] }) {
   const { t } = useTranslation("common");
   const { locale } = useRouter();
-  const [index, setIndex] = useState<number>(-1);
-  const isMobile = useIsMobile();
-  const baseHeight = isMobile ? 200 : 300;
-  if (!images.length) {
-    return (
-      <section className={styles.gallery}>
-        <div className="base-container">
-          <p>{t("gallery.noImages")}</p>
-        </div>
-      </section>
-    );
+  const [position, setPosition] = useState(0);
+  const [open, setOpen] = useState(false);
+  const active = useRef<HTMLButtonElement>(null);
+  const pointer = useRef<{ id: number; start: number } | null>(null);
+  const dragged = useRef(false);
+  const slides = useMemo(
+    () => images.map((image) => gallerySlide(image, locale === "en" ? "en" : "de")),
+    [images, locale]
+  );
+  const count = images.length;
+  const cards = galleryCards(position, count);
+  const current = cards.find((card) => card.offset === 0)?.index ?? 0;
+
+  function move(by: number) {
+    setPosition((value) => value + by);
+  }
+
+  function startDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || count < 2) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointer.current = { id: event.pointerId, start: event.clientX };
+    dragged.current = false;
+  }
+
+  function drag(event: PointerEvent<HTMLDivElement>) {
+    if (pointer.current?.id !== event.pointerId) return;
+    const delta = event.clientX - pointer.current.start;
+    if (Math.abs(delta) > 6) dragged.current = true;
+    if (dragged.current) {
+      event.currentTarget.style.setProperty("--drag", Math.max(-120, Math.min(120, delta)) + "px");
+    }
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (pointer.current?.id !== event.pointerId) return;
+    const delta = event.clientX - pointer.current.start;
+    pointer.current = null;
+    event.currentTarget.style.removeProperty("--drag");
+    if (event.type === "pointerup" && Math.abs(delta) >= 36) {
+      dragged.current = true;
+      move(delta < 0 ? 1 : -1);
+    }
   }
 
   return (
-    <section className={styles.gallery}>
-      <div className="base-container">
-        <h2>{t("gallery.heading")}</h2>
-        <div className={styles.galleryWrapper}>
-          <Splide
-            className={styles.splide}
-            options={{
-              type: "loop",
-              gap: "1rem",
-              focus: "center",
-              autoWidth: true,
-              drag: "free",
-              snap: true,
-              breakpoints: {
-                768: { height: "200px" },
-              },
-            }}
+    <section aria-labelledby="gallery-title" className={styles.gallery} id="gallery">
+      <h2 id="gallery-title">{t("gallery.heading")}</h2>
+      {!count ? (
+        <p>{t("gallery.noImages")}</p>
+      ) : (
+        <>
+          <div
+            className={styles.fan}
+            onLostPointerCapture={endDrag}
+            onPointerCancel={endDrag}
+            onPointerMove={drag}
+            onPointerUp={endDrag}
           >
-            {images.map((img, i) => (
-              <SplideSlide
-                key={img._id}
-                className={styles.slide}
-                style={{ width: `${(img.width / img.height) * baseHeight}px` }}
-                onClick={() => setIndex(i)}
-              >
-                <div
-                  className={styles.imageContainer}
-                  style={{
-                    width: `${(img.width / img.height) * baseHeight}px`,
-                    height: `${baseHeight}px`,
+            {cards.map(({ offset, key, index }) => {
+              const center = offset === 0;
+              const label = center
+                ? t("gallery.open", { number: index + 1 })
+                : t("gallery.show", { number: index + 1 });
+              return (
+                <button
+                  key={key}
+                  ref={center ? active : undefined}
+                  aria-label={[label, slides[index].alt].filter(Boolean).join(", ")}
+                  className={styles.card}
+                  data-offset={offset}
+                  tabIndex={center ? 0 : -1}
+                  type="button"
+                  onClick={(event) => {
+                    if (event.detail && dragged.current) return;
+                    if (center) setOpen(true);
+                    else move(offset);
                   }}
+                  onKeyDown={(event) => {
+                    if (count < 2 || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+                    event.preventDefault();
+                    move(event.key === "ArrowLeft" ? -1 : 1);
+                    requestAnimationFrame(() => active.current?.focus({ preventScroll: true }));
+                  }}
+                  onPointerDown={startDrag}
                 >
                   <Image
-                    alt={img.description?.[locale as "de" | "en"] ?? "Gallery Image"}
-                    height={baseHeight}
-                    src={img.imageUrl}
-                    style={{ objectFit: "contain" }}
-                    width={(img.width / img.height) * baseHeight}
+                    fill
+                    alt=""
+                    className={styles.photo}
+                    draggable={false}
+                    loader={cardLoader}
+                    sizes="(max-width: 640px) 66vw, (max-width: 960px) 44vw, (max-width: 1320px) 32vw, 420px"
+                    src={images[index].imageUrl}
                   />
-                </div>
-              </SplideSlide>
-            ))}
-          </Splide>
-          <div className={styles.gradientLeft} />
-          <div className={styles.gradientRight} />
-        </div>
-
-        <Lightbox
-          close={() => setIndex(-1)}
-          controller={{ closeOnBackdropClick: true }}
-          index={index}
-          open={index >= 0}
-          render={{
-            slide: ({ slide }) => {
-              const customSlide = slide as CustomSlide;
-              return (
-                <div className={styles.lightboxSlide}>
-                  <img
-                    alt={customSlide.alt}
-                    className={styles.lightboxImage}
-                    src={customSlide.src}
-                  />
-                  {customSlide.description && (
-                    <div className={styles.lightboxDescription}>
-                      <p>{customSlide.description}</p>
-                    </div>
+                  {center && (
+                    <Image
+                      unoptimized
+                      alt=""
+                      className={styles.flower}
+                      draggable={false}
+                      height={100}
+                      src="/images/icons/flower_high_res.webp"
+                      width={100}
+                    />
                   )}
-                </div>
+                </button>
               );
-            },
-          }}
-          slides={
-            images.map((img) => ({
-              src: img.imageUrl,
-              alt: img.description?.[locale as "de" | "en"] ?? "",
-              description: img.description?.[locale as "de" | "en"] ?? "",
-            })) as CustomSlide[]
-          }
-          styles={{
-            container: { backgroundColor: "rgba(50, 50, 50, 0.85)" },
-          }}
-        />
-      </div>
+            })}
+          </div>
+          {count > 1 && (
+            <div className={styles.controls}>
+              <button aria-label={t("gallery.previous")} type="button" onClick={() => move(-1)} />
+              <span aria-atomic="true" aria-live="polite">
+                {String(current + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+              </span>
+              <button aria-label={t("gallery.next")} type="button" onClick={() => move(1)} />
+            </div>
+          )}
+          <Lightbox
+            open={open}
+            captions={{ descriptionTextAlign: "center" }}
+            carousel={{ finite: count === 1, preload: 1 }}
+            close={() => setOpen(false)}
+            controller={{ closeOnBackdropClick: true }}
+            index={current}
+            plugins={[Captions]}
+            slides={slides}
+            labels={{
+              Previous: t("gallery.previous"),
+              Next: t("gallery.next"),
+              Close: t("gallery.close"),
+            }}
+            on={{
+              view: ({ index }) => setPosition(index),
+              exited: () => active.current?.focus({ preventScroll: true }),
+            }}
+          />
+        </>
+      )}
     </section>
   );
 }

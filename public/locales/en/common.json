@@ -107,6 +107,11 @@
   },
   "gallery": {
     "heading": "Gallery",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "show": "Show photo {{number}}",
+    "open": "Enlarge photo {{number}}",
+    "close": "Close",
     "noImages": "No images available."
   },
   "partnersReferences": {
