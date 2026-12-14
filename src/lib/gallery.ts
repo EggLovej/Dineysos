@@ -1,5 +1,27 @@
 import type { GalleryImage } from "@/types/galleryImage";
 
+type GestureAxis = "pending" | "horizontal" | "vertical";
+
+// Once a gesture leaves the tap tolerance it cannot become a click again.
+export function galleryGesture(dx: number, dy: number, axis: GestureAxis = "pending") {
+  const horizontal = Math.abs(dx) > Math.abs(dy);
+  if (axis === "pending" && Math.hypot(dx, dy) > 6) {
+    axis = horizontal ? "horizontal" : "vertical";
+  }
+  const offset = axis === "horizontal" && horizontal ? dx : 0;
+  const step = Math.abs(offset) >= 36 ? -Math.sign(offset) : 0;
+  return { axis, offset, step };
+}
+
+export function hasGalleryDimensions(image: {
+  width?: number | null;
+  height?: number | null;
+}): boolean {
+  return [image.width, image.height].every(
+    (value) => typeof value === "number" && Number.isSafeInteger(value) && value > 0
+  );
+}
+
 // Keep keys continuous across the last/first boundary so cards slide into place.
 export function galleryCards(position: number, count: number) {
   if (!count) return [];
@@ -23,8 +45,14 @@ function rendition(src: string, width: number, card: boolean) {
   return url.href;
 }
 
-export function cardLoader({ src, width }: { src: string; width: number }) {
-  return rendition(src, Math.min(width, 1200), true);
+// Only advertise widths the CDN actually returns, including for small originals.
+export function galleryCardSources({ imageUrl, width, height }: GalleryImage) {
+  const limit = Math.max(1, Math.min(width, Math.floor((height * 4) / 5), 1200));
+  const widths = [...[160, 240, 320, 420, 560, 640, 840, 960].filter((w) => w < limit), limit];
+  return {
+    src: rendition(imageUrl, Math.min(640, limit), true),
+    srcSet: widths.map((w) => `${rendition(imageUrl, w, true)} ${w}w`).join(", "),
+  };
 }
 
 export function gallerySlide(image: GalleryImage, locale: "de" | "en") {

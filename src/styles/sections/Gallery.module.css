@@ -1,5 +1,5 @@
 .gallery {
-  --card-width: min(32vw, clamp(300px, 46svh, 420px));
+  --card-width: min(max(336px, 32vw), 46svh, 420px);
   --step: clamp(61%, 19.5vw, 75%);
   --frame: clamp(5px, 0.64vw, 9px);
   text-align: center;
@@ -101,6 +101,11 @@
   --angle: -12deg;
 }
 
+.card picture {
+  position: absolute;
+  inset: 0;
+}
+
 .photo {
   object-fit: cover;
   border-radius: calc(1.6 * var(--frame));
@@ -180,7 +185,7 @@
 
 @media (max-width: 960px) {
   .gallery {
-    --card-width: min(44vw, 336px);
+    --card-width: min(44vw, 336px, 46svh);
   }
 
   .card[data-offset="-2"],
@@ -192,6 +197,23 @@
 @media (max-width: 640px) {
   .gallery {
     --card-width: min(66vw, 282px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 700px) {
+  .gallery {
+    /* Reserve space for the fixed navbar, title, controls and card overlap. */
+    --card-width: clamp(96px, 70svh - 126px, min(44vw, 46svh));
+    padding-block: 0.5rem;
+  }
+
+  .gallery h2 {
+    font-size: clamp(1.75rem, 8svh, 2.5rem);
+    margin-bottom: 0.2em;
+  }
+
+  .controls {
+    margin-top: max(1rem, calc(var(--card-width) * 0.12));
   }
 }
 

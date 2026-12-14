@@ -1,5 +1,7 @@
+import { hasGalleryDimensions } from "@/lib/gallery";
 import { client } from "@/lib/sanityClient";
 import { Event } from "@/types/event";
+import type { GalleryImage } from "@/types/galleryImage";
 
 const UpcomingQuery = `
   *[_type == "event" && startDate > now()] | order(startDate asc){
@@ -87,12 +89,14 @@ export async function fetchEventBySlug(slug: string): Promise<Event | null> {
 }
 
 export async function fetchGalleryImages() {
-  return client.fetch(`*[_type == "galleryImage" && defined(image.asset->url)] | order(order asc, _id asc) {
-  _id,
-  "imageUrl": image.asset->url,
-  "width": image.asset->metadata.dimensions.width,
-  "height": image.asset->metadata.dimensions.height,
-  description,
-  order
-}`);
+  const query = `*[_type == "galleryImage" && defined(image.asset->url)] | order(order asc, _id asc) {
+    _id,
+    "imageUrl": image.asset->url,
+    "width": image.asset->metadata.dimensions.width,
+    "height": image.asset->metadata.dimensions.height,
+    description,
+    order
+  }`;
+  const images = await client.fetch<GalleryImage[]>(query);
+  return images.filter(hasGalleryDimensions);
 }

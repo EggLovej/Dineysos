@@ -8,9 +8,18 @@ import Captions from "yet-another-react-lightbox/plugins/captions";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
 
-import { cardLoader, galleryCards, gallerySlide } from "@/lib/gallery";
+import { galleryCards, galleryCardSources, galleryGesture, gallerySlide } from "@/lib/gallery";
 import styles from "@/styles/sections/Gallery.module.css";
 import type { GalleryImage } from "@/types/galleryImage";
+
+// Match the card width in Gallery.module.css when automatic lazy image sizing is unavailable.
+const cardSizes = [
+  "auto",
+  "(orientation: landscape) and (max-height: 700px) clamp(96px, 70svh - 126px, min(44vw, 46svh))",
+  "(max-width: 640px) min(66vw, 282px)",
+  "(max-width: 960px) min(44vw, 336px, 46svh)",
+  "min(max(336px, 32vw), 46svh, 420px)",
+].join(", ");
 
 export default function Gallery({ images }: { images: GalleryImage[] }) {
   const { t } = useTranslation("common");
@@ -18,7 +27,12 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   const [position, setPosition] = useState(0);
   const [open, setOpen] = useState(false);
   const active = useRef<HTMLButtonElement>(null);
-  const pointer = useRef<{ id: number; start: number } | null>(null);
+  const pointer = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    axis: ReturnType<typeof galleryGesture>["axis"];
+  } | null>(null);
   const dragged = useRef(false);
   const slides = useMemo(
     () => images.map((image) => gallerySlide(image, locale === "en" ? "en" : "de")),
@@ -33,32 +47,35 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   }
 
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (!event.isPrimary || event.button !== 0 || count < 2) return;
+    if (!event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    pointer.current = { id: event.pointerId, start: event.clientX };
+    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: "pending" };
     dragged.current = false;
   }
 
-  function drag(event: PointerEvent<HTMLDivElement>) {
-    if (pointer.current?.id !== event.pointerId) return;
-    const delta = event.clientX - pointer.current.start;
-    if (Math.abs(delta) > 6) dragged.current = true;
-    if (dragged.current) {
-      event.currentTarget.dataset.dragging = "true";
-      event.currentTarget.style.setProperty("--drag", Math.max(-120, Math.min(120, delta)) + "px");
-    }
-  }
+  function handlePointer(event: PointerEvent<HTMLDivElement>) {
+    const start = pointer.current;
+    if (!start || start.id !== event.pointerId) return;
+    const { axis, offset, step } = galleryGesture(
+      event.clientX - start.x,
+      event.clientY - start.y,
+      start.axis
+    );
+    start.axis = axis;
+    dragged.current = axis !== "pending";
 
-  function endDrag(event: PointerEvent<HTMLDivElement>) {
-    if (pointer.current?.id !== event.pointerId) return;
-    const delta = event.clientX - pointer.current.start;
+    if (event.type === "pointermove") {
+      if (axis !== "horizontal" || count < 2) return;
+      event.currentTarget.dataset.dragging = "true";
+      event.currentTarget.style.setProperty("--drag", Math.max(-120, Math.min(120, offset)) + "px");
+      return;
+    }
+
     pointer.current = null;
     delete event.currentTarget.dataset.dragging;
     event.currentTarget.style.removeProperty("--drag");
-    if (event.type === "pointerup" && Math.abs(delta) >= 36) {
-      dragged.current = true;
-      move(delta < 0 ? 1 : -1);
-    }
+    if (event.type !== "pointerup") dragged.current = true;
+    else if (step && count > 1) move(step);
   }
 
   return (
@@ -70,13 +87,14 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
         <>
           <div
             className={styles.fan}
-            onLostPointerCapture={endDrag}
-            onPointerCancel={endDrag}
-            onPointerMove={drag}
-            onPointerUp={endDrag}
+            onLostPointerCapture={handlePointer}
+            onPointerCancel={handlePointer}
+            onPointerMove={handlePointer}
+            onPointerUp={handlePointer}
           >
             {cards.map(({ offset, key, index }) => {
               const center = offset === 0;
+              const photo = galleryCardSources(images[index]);
               const label = center
                 ? t("gallery.open", { number: index + 1 })
                 : t("gallery.show", { number: index + 1 });
@@ -102,15 +120,17 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
                     requestAnimationFrame(() => active.current?.focus({ preventScroll: true }));
                   }}
                 >
-                  <Image
-                    fill
-                    alt=""
-                    className={styles.photo}
-                    draggable={false}
-                    loader={cardLoader}
-                    sizes="(max-width: 640px) 66vw, (max-width: 960px) 44vw, (max-width: 1320px) 32vw, 420px"
-                    src={images[index].imageUrl}
-                  />
+                  <picture>
+                    <source sizes={cardSizes} srcSet={photo.srcSet} />
+                    <Image
+                      fill
+                      unoptimized
+                      alt=""
+                      className={styles.photo}
+                      draggable={false}
+                      src={photo.src}
+                    />
+                  </picture>
                   {center && (
                     <Image
                       unoptimized
