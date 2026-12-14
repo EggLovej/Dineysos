@@ -6,7 +6,7 @@ import nextI18NextConfig from "./next-i18next.config.js";
 const isDev = process.env.NODE_ENV !== "production";
 
 // Content Security Policy. Keep this list in sync with the third parties the site loads:
-// - Sanity image CDN (lightbox renders raw <img> tags, next/image is proxied via /_next/image)
+// - Gallery cards and lightbox images load directly from the Sanity image CDN.
 // - Cloudflare Turnstile (retired brochure form, kept so it can be restored)
 // - Vercel Analytics / Speed Insights load from the same origin (/_vercel/...)
 // Next.js dev mode needs 'unsafe-eval' for hot reloading; production does not.
