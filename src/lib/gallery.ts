@@ -1,16 +1,17 @@
 import type { GalleryImage } from "@/types/galleryImage";
 
-type GestureAxis = "pending" | "horizontal" | "vertical";
+export type GalleryGesture = "pending" | "horizontal" | "vertical" | "turned";
 
-// Once a gesture leaves the tap tolerance it cannot become a click again.
-export function galleryGesture(dx: number, dy: number, axis: GestureAxis = "pending") {
+// A swipe turns the fan during pointermove. Hold that decision through pointerup.
+export function galleryGesture(dx: number, dy: number, phase: GalleryGesture = "pending") {
   const horizontal = Math.abs(dx) > Math.abs(dy);
-  if (axis === "pending" && Math.hypot(dx, dy) > 6) {
-    axis = horizontal ? "horizontal" : "vertical";
+  if (phase === "pending" && Math.hypot(dx, dy) > 6) {
+    phase = horizontal ? "horizontal" : "vertical";
   }
-  const offset = axis === "horizontal" && horizontal ? dx : 0;
-  const step = Math.abs(offset) >= 36 ? -Math.sign(offset) : 0;
-  return { axis, offset, step };
+  if (phase === "horizontal" && horizontal && Math.abs(dx) >= 18) {
+    return { phase: "turned" as const, step: -Math.sign(dx) };
+  }
+  return { phase, step: 0 };
 }
 
 export function hasGalleryDimensions(image: {

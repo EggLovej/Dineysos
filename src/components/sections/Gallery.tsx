@@ -9,6 +9,7 @@ import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
 
 import {
+  type GalleryGesture,
   galleryCards,
   galleryCardSources,
   galleryGesture,
@@ -58,7 +59,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
     id: number;
     x: number;
     y: number;
-    axis: ReturnType<typeof galleryGesture>["axis"];
+    phase: GalleryGesture;
   } | null>(null);
   const dragged = useRef(false);
   const slides = useMemo(
@@ -102,33 +103,28 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   function startDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: "pending" };
+    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, phase: "pending" };
     dragged.current = false;
   }
 
   function handlePointer(event: PointerEvent<HTMLDivElement>) {
     const start = pointer.current;
     if (!start || start.id !== event.pointerId) return;
-    const { axis, offset, step } = galleryGesture(
-      event.clientX - start.x,
-      event.clientY - start.y,
-      start.axis
-    );
-    start.axis = axis;
-    dragged.current = axis !== "pending";
-
-    if (event.type === "pointermove") {
-      if (axis !== "horizontal" || count < 2) return;
-      event.currentTarget.dataset.dragging = "true";
-      event.currentTarget.style.setProperty("--drag", Math.max(-120, Math.min(120, offset)) + "px");
+    if (event.type === "pointercancel" || event.type === "lostpointercapture") {
+      pointer.current = null;
+      dragged.current = true;
       return;
     }
 
-    pointer.current = null;
-    delete event.currentTarget.dataset.dragging;
-    event.currentTarget.style.removeProperty("--drag");
-    if (event.type !== "pointerup") dragged.current = true;
-    else if (step && count > 1) move(step);
+    const { phase, step } = galleryGesture(
+      event.clientX - start.x,
+      event.clientY - start.y,
+      start.phase
+    );
+    start.phase = phase;
+    dragged.current = phase !== "pending";
+    if (step && count > 1) move(step);
+    if (event.type === "pointerup") pointer.current = null;
   }
 
   return (

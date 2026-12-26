@@ -52,10 +52,10 @@ describe("gallery", () => {
   });
 
   it("tolerates small tap movements and suppresses clicks after dragging back", () => {
-    expect(galleryGesture(3, 4).axis).toBe("pending");
+    expect(galleryGesture(3, 4).phase).toBe("pending");
     const drag = galleryGesture(10, 1);
-    expect(drag).toEqual({ axis: "horizontal", offset: 10, step: 0 });
-    expect(galleryGesture(0, 0, drag.axis)).toEqual({ axis: "horizontal", offset: 0, step: 0 });
+    expect(drag).toEqual({ phase: "horizontal", step: 0 });
+    expect(galleryGesture(0, 0, drag.phase)).toEqual({ phase: "horizontal", step: 0 });
   });
 
   it("ignores vertical and diagonal drags even when they cross the swipe threshold", () => {
@@ -65,16 +65,23 @@ describe("gallery", () => {
       [40, -40],
     ]) {
       const gesture = galleryGesture(dx, dy);
-      expect(gesture).toEqual({ axis: "vertical", offset: 0, step: 0 });
-      expect(galleryGesture(50, 0, gesture.axis).step).toBe(0);
+      expect(gesture).toEqual({ phase: "vertical", step: 0 });
+      expect(galleryGesture(50, 0, gesture.phase).step).toBe(0);
     }
     expect(galleryGesture(50, 100, "horizontal").step).toBe(0);
   });
 
-  it("advances one photo only for a predominantly horizontal swipe of at least 36px", () => {
-    expect(galleryGesture(-35, 0).step).toBe(0);
-    expect(galleryGesture(-36, 8).step).toBe(1);
-    expect(galleryGesture(250, -12).step).toBe(-1);
+  it("turns immediately at 18px in either direction without a second turn on release", () => {
+    for (const direction of [-1, 1]) {
+      const short = galleryGesture(direction * 17, 3);
+      expect(short.step).toBe(0);
+      const turn = galleryGesture(direction * 18, 3, short.phase);
+      expect(turn).toEqual({ phase: "turned", step: -direction });
+      const continued = galleryGesture(direction * 125, 9, turn.phase);
+      expect(continued.step).toBe(0);
+      expect(galleryGesture(direction * 125, 9, continued.phase).step).toBe(0);
+      expect(galleryGesture(-direction * 80, 0, continued.phase).step).toBe(0);
+    }
   });
 
   it("rejects incomplete or invalid image dimensions before calculating variants", () => {

@@ -22,11 +22,6 @@
   -webkit-user-select: none;
 }
 
-.fan[data-dragging] .card {
-  cursor: grabbing;
-  transition: none;
-}
-
 .card {
   position: absolute;
   inset: 0;
@@ -37,10 +32,11 @@
   border: var(--frame) solid white;
   border-radius: calc(2.6 * var(--frame));
   box-shadow: 0 4px 15px rgb(89 47 15 / 18%);
-  transform: translate(calc(var(--x) + var(--drag, 0px)), var(--y)) rotate(var(--angle))
-    scale(var(--scale));
+  transform: translate(var(--x), var(--y)) rotate(var(--angle)) scale(var(--scale));
   transition:
-    transform 380ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    transform 300ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    opacity 200ms,
+    visibility 200ms,
     box-shadow 200ms;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -172,7 +168,10 @@
 
   .card[data-offset="-2"],
   .card[data-offset="2"] {
-    display: none;
+    /* Keep the incoming card in the fan so it can rotate into view. */
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
   }
 }
 
