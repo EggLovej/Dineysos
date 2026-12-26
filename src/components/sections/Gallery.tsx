@@ -12,7 +12,9 @@ import {
   type GalleryGesture,
   galleryCards,
   galleryCardSources,
+  galleryCardStyle,
   galleryGesture,
+  galleryPosition,
   gallerySlide,
   lightboxPadding,
   lightboxSources,
@@ -51,6 +53,8 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   const { t } = useTranslation("common");
   const { locale } = useRouter();
   const [position, setPosition] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [swipeOnly, setSwipeOnly] = useState(false);
   const [open, setOpen] = useState(false);
   const [nearby, setNearby] = useState(false);
   const section = useRef<HTMLElement>(null);
@@ -59,6 +63,8 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
     id: number;
     x: number;
     y: number;
+    origin: number;
+    spacing: number;
     phase: GalleryGesture;
   } | null>(null);
   const dragged = useRef(false);
@@ -67,8 +73,24 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
     [images, locale]
   );
   const count = images.length;
-  const cards = galleryCards(position, count);
+  const centerPosition = Math.round(position);
+  const cards = useMemo(
+    () =>
+      galleryCards(centerPosition, images.length).map((card) => ({
+        ...card,
+        photo: galleryCardSources(images[card.index]),
+      })),
+    [centerPosition, images]
+  );
   const current = cards.find((card) => card.offset === 0)?.index ?? 0;
+
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 960px), (pointer: coarse)");
+    const update = () => setSwipeOnly(mobile.matches);
+    update();
+    mobile.addEventListener("change", update);
+    return () => mobile.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
@@ -82,7 +104,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   }, []);
 
   useEffect(() => {
-    if (!nearby || open || !count) return;
+    if (!nearby || open || dragging || !count) return;
 
     // Skip photos passed over during rapid swipes. The open lightbox manages its own neighbors.
     const timer = window.setTimeout(() => {
@@ -94,37 +116,55 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
       }
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [nearby, open, count, slides, current, images]);
+  }, [nearby, open, dragging, count, slides, current, images]);
 
   function move(by: number) {
-    setPosition((value) => value + by);
+    setPosition((value) => Math.round(value) + by);
   }
 
-  function startDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (!event.isPrimary || event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, phase: "pending" };
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || !active.current) return;
+    // Measure once, independent of how quickly the browser delivers pointer events.
+    const width = active.current.offsetWidth;
+    const spacing = Math.min(width * 0.75, Math.max(width * 0.61, window.innerWidth * 0.195));
+    pointer.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      origin: centerPosition,
+      spacing: Math.max(1, spacing),
+      phase: "pending",
+    };
     dragged.current = false;
   }
 
   function handlePointer(event: PointerEvent<HTMLDivElement>) {
     const start = pointer.current;
     if (!start || start.id !== event.pointerId) return;
+    // Touch capture transfers from the tapped card to the stable fan during a swipe.
+    if (event.type === "lostpointercapture" && event.target !== event.currentTarget) return;
     if (event.type === "pointercancel" || event.type === "lostpointercapture") {
       pointer.current = null;
       dragged.current = true;
+      setDragging(false);
+      setPosition(Math.round);
       return;
     }
 
-    const { phase, step } = galleryGesture(
-      event.clientX - start.x,
-      event.clientY - start.y,
-      start.phase
-    );
+    const dx = event.clientX - start.x;
+    const phase = galleryGesture(dx, event.clientY - start.y, start.phase);
+    const released = event.type === "pointerup";
+    if (phase === "horizontal" && count > 1) {
+      if (!released && start.phase === "pending") {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      const next = galleryPosition(start.origin, dx, start.spacing);
+      setDragging(!released);
+      setPosition(released ? Math.round(next) : next);
+    }
     start.phase = phase;
     dragged.current = phase !== "pending";
-    if (step && count > 1) move(step);
-    if (event.type === "pointerup") pointer.current = null;
+    if (released) pointer.current = null;
   }
 
   return (
@@ -136,14 +176,15 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
         <>
           <div
             className={styles.fan}
+            data-dragging={dragging || undefined}
             onLostPointerCapture={handlePointer}
             onPointerCancel={handlePointer}
+            onPointerDown={startDrag}
             onPointerMove={handlePointer}
             onPointerUp={handlePointer}
           >
-            {cards.map(({ offset, key, index }) => {
+            {cards.map(({ offset, key, index, photo }) => {
               const center = offset === 0;
-              const photo = galleryCardSources(images[index]);
               const label = center
                 ? t("gallery.open", { number: index + 1 })
                 : t("gallery.show", { number: index + 1 });
@@ -153,14 +194,15 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
                   aria-label={[label, slides[index].alt].filter(Boolean).join(", ")}
                   className={styles.card}
                   data-offset={offset}
+                  inert={swipeOnly && !center}
                   ref={center ? active : undefined}
+                  style={galleryCardStyle(key - position)}
                   tabIndex={center ? 0 : -1}
                   type="button"
-                  onPointerDown={startDrag}
                   onClick={(event) => {
                     if (event.detail && dragged.current) return;
                     if (center) setOpen(true);
-                    else move(offset);
+                    else if (!swipeOnly) move(offset);
                   }}
                   onKeyDown={(event) => {
                     if (count < 2 || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -198,11 +240,15 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
           </div>
           {count > 1 && (
             <div className={styles.controls}>
-              <button aria-label={t("gallery.previous")} type="button" onClick={() => move(-1)} />
+              {!swipeOnly && (
+                <button aria-label={t("gallery.previous")} type="button" onClick={() => move(-1)} />
+              )}
               <span aria-atomic="true" aria-live="polite">
                 {String(current + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
               </span>
-              <button aria-label={t("gallery.next")} type="button" onClick={() => move(1)} />
+              {!swipeOnly && (
+                <button aria-label={t("gallery.next")} type="button" onClick={() => move(1)} />
+              )}
             </div>
           )}
           <Lightbox

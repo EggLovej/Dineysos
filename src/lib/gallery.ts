@@ -1,17 +1,28 @@
 import type { GalleryImage } from "@/types/galleryImage";
 
-export type GalleryGesture = "pending" | "horizontal" | "vertical" | "turned";
+export type GalleryGesture = "pending" | "horizontal" | "vertical";
 
-// A swipe turns the fan during pointermove. Hold that decision through pointerup.
-export function galleryGesture(dx: number, dy: number, phase: GalleryGesture = "pending") {
-  const horizontal = Math.abs(dx) > Math.abs(dy);
-  if (phase === "pending" && Math.hypot(dx, dy) > 6) {
-    phase = horizontal ? "horizontal" : "vertical";
-  }
-  if (phase === "horizontal" && horizontal && Math.abs(dx) >= 18) {
-    return { phase: "turned" as const, step: -Math.sign(dx) };
-  }
-  return { phase, step: 0 };
+// Lock the axis once, but keep tracking distance and direction for the whole gesture.
+export function galleryGesture(dx: number, dy: number, phase: GalleryGesture): GalleryGesture {
+  if (phase !== "pending" || Math.hypot(dx, dy) <= 6) return phase;
+  return Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
+}
+
+export function galleryPosition(origin: number, dx: number, spacing: number) {
+  return origin - dx / spacing;
+}
+
+// Interpolate each card's tilt, height and scale around the stationary center.
+export function galleryCardStyle(slot: number) {
+  const distance = Math.abs(slot);
+  const outer = Math.max(0, distance - 1);
+  const x = slot - Math.sign(slot) * outer * 0.04;
+  const y = (distance + outer) * 4;
+  const scale = 1 - distance * 0.06 - outer * 0.02;
+  return {
+    transform: `translate(calc(var(--step) * ${x}), ${y}%) rotate(${slot * 6}deg) scale(${scale})`,
+    "--exposure": Math.min(1, Math.max(0, 2 - distance)),
+  };
 }
 
 export function hasGalleryDimensions(image: {

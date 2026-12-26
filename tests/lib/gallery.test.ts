@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   galleryCards,
   galleryCardSources,
+  galleryCardStyle,
   galleryGesture,
+  galleryPosition,
   gallerySlide,
   hasGalleryDimensions,
   lightboxSources,
@@ -51,37 +53,46 @@ describe("gallery", () => {
     );
   });
 
-  it("tolerates small tap movements and suppresses clicks after dragging back", () => {
-    expect(galleryGesture(3, 4).phase).toBe("pending");
-    const drag = galleryGesture(10, 1);
-    expect(drag).toEqual({ phase: "horizontal", step: 0 });
-    expect(galleryGesture(0, 0, drag.phase)).toEqual({ phase: "horizontal", step: 0 });
+  it("distinguishes taps from horizontal drags and locks vertical scrolling", () => {
+    expect(galleryGesture(3, 4, "pending")).toBe("pending");
+    expect(galleryGesture(10, 1, "pending")).toBe("horizontal");
+    expect(galleryGesture(0, 0, "horizontal")).toBe("horizontal");
+    expect(galleryGesture(2, 420, "pending")).toBe("vertical");
+    expect(galleryGesture(-40, 370, "pending")).toBe("vertical");
+    expect(galleryGesture(40, -40, "pending")).toBe("vertical");
+    expect(galleryGesture(50, 0, "vertical")).toBe("vertical");
   });
 
-  it("ignores vertical and diagonal drags even when they cross the swipe threshold", () => {
-    for (const [dx, dy] of [
-      [2, 420],
-      [-40, 370],
-      [40, -40],
-    ]) {
-      const gesture = galleryGesture(dx, dy);
-      expect(gesture).toEqual({ phase: "vertical", step: 0 });
-      expect(galleryGesture(50, 0, gesture.phase).step).toBe(0);
-    }
-    expect(galleryGesture(50, 100, "horizontal").step).toBe(0);
+  it("follows fractional, multi-card and reversed swipes without a one-card limit", () => {
+    const origin = 12;
+    const spacing = 160;
+    expect(galleryPosition(origin, -18, spacing)).toBeCloseTo(12.1125);
+    expect(galleryPosition(origin, -40, spacing)).toBe(12.25);
+    expect(galleryPosition(origin, -80, spacing)).toBe(12.5);
+    expect(galleryPosition(origin, -320, spacing)).toBe(14);
+    expect(galleryPosition(origin, 400, spacing)).toBe(9.5);
+    expect(galleryPosition(origin, 0, spacing)).toBe(origin);
   });
 
-  it("turns immediately at 18px in either direction without a second turn on release", () => {
+  it("keeps the incoming card continuous across the last/first boundary", () => {
     for (const direction of [-1, 1]) {
-      const short = galleryGesture(direction * 17, 3);
-      expect(short.step).toBe(0);
-      const turn = galleryGesture(direction * 18, 3, short.phase);
-      expect(turn).toEqual({ phase: "turned", step: -direction });
-      const continued = galleryGesture(direction * 125, 9, turn.phase);
-      expect(continued.step).toBe(0);
-      expect(galleryGesture(direction * 125, 9, continued.phase).step).toBe(0);
-      expect(galleryGesture(-direction * 80, 0, continued.phase).step).toBe(0);
+      const origin = direction === 1 ? 12 : 0;
+      const incoming = galleryCards(origin, 13).find((card) => card.offset === direction)!;
+      const position = galleryPosition(origin, -direction * 120, 160);
+      const selected = galleryCards(Math.round(position), 13).find((card) => card.offset === 0)!;
+      expect(selected.key).toBe(incoming.key);
+      expect(selected.index).toBe(direction === 1 ? 0 : 12);
+      expect(galleryCardStyle(selected.key - position)).toEqual(galleryCardStyle(direction * 0.25));
     }
+  });
+
+  it("rotates and scales individual cards and reveals the next outer card progressively", () => {
+    expect(galleryCardStyle(0).transform).toContain("rotate(0deg) scale(1)");
+    expect(galleryCardStyle(-0.5).transform).toContain("rotate(-3deg) scale(0.97)");
+    expect(galleryCardStyle(0.5).transform).toContain("rotate(3deg) scale(0.97)");
+    expect(galleryCardStyle(1)["--exposure"]).toBe(1);
+    expect(galleryCardStyle(-1.5)["--exposure"]).toBe(0.5);
+    expect(galleryCardStyle(2)["--exposure"]).toBe(0);
   });
 
   it("rejects incomplete or invalid image dimensions before calculating variants", () => {
