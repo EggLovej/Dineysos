@@ -28,6 +28,16 @@ const cardSizes = [
   "min(max(336px, 32vw), 46svh, 420px)",
 ].join(", ");
 
+const captionStyles = {
+  captionsDescriptionContainer: {
+    display: "grid",
+    placeItems: "center",
+    minHeight: "3.5rem",
+    padding: "0.75rem 1rem",
+  },
+  captionsDescription: { lineHeight: 1.4, margin: 0, textAlign: "center" },
+} as const;
+
 function preloadPhoto({ src, srcSet, sizes }: { src: string; srcSet: string; sizes: string }) {
   const photo = new window.Image();
   photo.fetchPriority = "low";
@@ -208,15 +218,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
             open={open}
             plugins={[Captions]}
             slides={slides}
-            styles={{
-              captionsDescriptionContainer: {
-                display: "grid",
-                placeItems: "center",
-                minHeight: "3.5rem",
-                padding: "0.75rem 1rem",
-              },
-              captionsDescription: { lineHeight: 1.4, margin: 0, textAlign: "center" },
-            }}
+            styles={captionStyles}
             labels={{
               Previous: t("gallery.previous"),
               Next: t("gallery.next"),
