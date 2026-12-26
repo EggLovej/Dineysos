@@ -13,7 +13,11 @@ export default function NotFoundPage() {
 
   return (
     <>
-      <SeoHead description={seoConfig.notFound.description} title={seoConfig.notFound.title} />
+      <SeoHead
+        noindex
+        description={seoConfig.notFound.description}
+        title={seoConfig.notFound.title}
+      />
       <div className="base-container">
         <div className={styles.page}>
           <Image

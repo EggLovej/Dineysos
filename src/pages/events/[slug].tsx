@@ -8,6 +8,7 @@ import { CalendarIcon, ClockIcon, MapPinIcon, CoinsIcon } from "@/components/com
 import SeoHead from "@/components/layout/Head";
 import { fetchAllEventSlugs, fetchEventBySlug } from "@/lib/api";
 import { formatParagraph, formatTimeRange } from "@/lib/eventFormat";
+import { eventDescription, eventTitle } from "@/lib/eventSeo";
 import { getI18nStaticProps } from "@/lib/getStaticProps";
 import styles from "@/styles/events/EventPage.module.css";
 import { Event } from "@/types/event";
@@ -74,14 +75,8 @@ export default function EventPage({ event }: EventPageProps) {
   return (
     <main className={styles.page}>
       <SeoHead
-        description={{
-          de: event.descriptionParagraphs?.de?.[0] ?? "Details zum Event.",
-          en: event.descriptionParagraphs?.en?.[0] ?? "Event details.",
-        }}
-        title={{
-          de: event.name ?? "Event",
-          en: event.name ?? "Event",
-        }}
+        description={{ de: eventDescription(event, "de"), en: eventDescription(event, "en") }}
+        title={{ de: eventTitle(event, "de"), en: eventTitle(event, "en") }}
       />
 
       <Head>
@@ -106,7 +101,7 @@ export default function EventPage({ event }: EventPageProps) {
 
       <section className={styles.header}>
         <div className={styles.event_base_container}>
-          <h2>{event.name}</h2>
+          <h1 className={styles.title}>{event.name}</h1>
           <div className={styles.meta}>
             <div className={styles.dateTime}>
               <div className={styles.metaRow}>

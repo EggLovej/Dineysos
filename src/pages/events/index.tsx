@@ -27,7 +27,7 @@ export default function EventsPage({ events }: EventsPageProps) {
       />
       <div className={styles.page}>
         <div className="base-container">
-          <h2>{t("events.upcoming")}</h2>
+          <h1>{t("events.upcoming")}</h1>
           <div className={styles.grid}>
             {events.length > 0 ? (
               events.map((event) => (

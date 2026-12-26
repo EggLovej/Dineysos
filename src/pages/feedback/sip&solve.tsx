@@ -72,6 +72,7 @@ export default function SipSolveFeedbackPage() {
     return (
       <>
         <SeoHead
+          noindex
           description={{
             de: "Vielen Dank für Ihr Sip & Solve Feedback!",
             en: "Thank you for your Sip & Solve feedback!",
@@ -163,6 +164,7 @@ export default function SipSolveFeedbackPage() {
   return (
     <>
       <SeoHead
+        noindex
         description={{
           de: "Teilen Sie Ihre Sip & Solve Weinspiel-Erfahrung mit uns",
           en: "Share your Sip & Solve wine game experience with us",

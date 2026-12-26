@@ -31,12 +31,12 @@ export const seoConfig = {
   },
   home: {
     title: {
-      de: "Dineysos – Wein & Spiele Events",
-      en: "Dineysos – Wine & Dine Events",
+      de: "Weinspiele & Wein-Events in Zürich – Dineysos",
+      en: "Wine Games & Wine Events in Zurich – Dineysos",
     },
     description: {
-      de: "Unvergessliche Wein- und Spieleabende für Gruppen jeder Art.",
-      en: "Unforgettable wine and game evenings for all kinds of groups.",
+      de: "Wein trifft Spiel: moderierte Weinspiele mit Degustation für Teamevents, Afterworks, Dinnerpartys und private Gruppen. Als Quiz, Kreuzworträtsel oder Quartett.",
+      en: "Hosted wine games with a tasting for team events, afterworks, dinner parties and private groups. Play as a quiz, a crossword or a game of quartets.",
     },
   },
   upcomingEvents: {
