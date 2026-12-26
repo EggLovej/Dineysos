@@ -6,6 +6,8 @@ import {
   galleryGesture,
   gallerySlide,
   hasGalleryDimensions,
+  lightboxSources,
+  upcomingCards,
 } from "@/lib/gallery";
 
 const photo = {
@@ -17,6 +19,38 @@ const photo = {
 };
 
 describe("gallery", () => {
+  it("removes blank caption edges and preserves intentional line breaks", () => {
+    const image = { ...photo, description: { de: "\n  Zürich\nMai 2026  \n", en: " \n" } };
+    expect(gallerySlide(image, "de").description).toBe("Zürich\nMai 2026");
+    expect(gallerySlide(image, "en").description).toBe("");
+  });
+
+  it("preloads only the new cards reached by one move in either direction", () => {
+    for (let count = 0; count <= 15; count++) {
+      for (let current = 0; current < Math.max(1, count); current++) {
+        const mounted = galleryCards(current, count).map(({ index }) => index);
+        const neighbors = [-1, 1].flatMap((step) =>
+          galleryCards(current + step, count).map(({ index }) => index)
+        );
+        const expected = new Set(neighbors.filter((index) => !mounted.includes(index)));
+        const upcoming = upcomingCards(current, count);
+        expect(new Set(upcoming)).toEqual(expected);
+        expect(upcoming).toHaveLength(expected.size);
+      }
+    }
+  });
+
+  it("reuses the uncropped lightbox candidates at the viewport's fitted width", () => {
+    const slide = gallerySlide(photo, "en");
+    const portrait = lightboxSources(slide, 390, 844);
+    expect(portrait.sizes).toBe("358px");
+    expect(lightboxSources(slide, 1440, 900).sizes).toBe("651px");
+    expect(portrait.src).toBe(slide.src);
+    expect(portrait.srcSet.split(", ")).toEqual(
+      slide.srcSet.map(({ src, width }) => `${src} ${width}w`)
+    );
+  });
+
   it("tolerates small tap movements and suppresses clicks after dragging back", () => {
     expect(galleryGesture(3, 4).axis).toBe("pending");
     const drag = galleryGesture(10, 1);

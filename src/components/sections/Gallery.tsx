@@ -1,31 +1,48 @@
 import Image from "next/image";
 import { useRouter } from "next/router";
 import { useTranslation } from "next-i18next";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { Lightbox } from "yet-another-react-lightbox";
 import Captions from "yet-another-react-lightbox/plugins/captions";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/captions.css";
 
-import { galleryCards, galleryCardSources, galleryGesture, gallerySlide } from "@/lib/gallery";
+import {
+  galleryCards,
+  galleryCardSources,
+  galleryGesture,
+  gallerySlide,
+  lightboxPadding,
+  lightboxSources,
+  upcomingCards,
+} from "@/lib/gallery";
 import styles from "@/styles/sections/Gallery.module.css";
 import type { GalleryImage } from "@/types/galleryImage";
 
-// Match the card width in Gallery.module.css when automatic lazy image sizing is unavailable.
+// Match the card width in Gallery.module.css for both preloads and displayed cards.
 const cardSizes = [
-  "auto",
   "(orientation: landscape) and (max-height: 700px) clamp(96px, 70svh - 126px, min(44vw, 46svh))",
   "(max-width: 640px) min(66vw, 282px)",
   "(max-width: 960px) min(44vw, 336px, 46svh)",
   "min(max(336px, 32vw), 46svh, 420px)",
 ].join(", ");
 
+function preloadPhoto({ src, srcSet, sizes }: { src: string; srcSet: string; sizes: string }) {
+  const photo = new window.Image();
+  photo.fetchPriority = "low";
+  photo.sizes = sizes;
+  photo.srcset = srcSet;
+  photo.src = src;
+}
+
 export default function Gallery({ images }: { images: GalleryImage[] }) {
   const { t } = useTranslation("common");
   const { locale } = useRouter();
   const [position, setPosition] = useState(0);
   const [open, setOpen] = useState(false);
+  const [nearby, setNearby] = useState(false);
+  const section = useRef<HTMLElement>(null);
   const active = useRef<HTMLButtonElement>(null);
   const pointer = useRef<{
     id: number;
@@ -41,6 +58,32 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   const count = images.length;
   const cards = galleryCards(position, count);
   const current = cards.find((card) => card.offset === 0)?.index ?? 0;
+
+  useEffect(() => {
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (connection?.saveData || !section.current || !window.IntersectionObserver) return;
+
+    const observer = new IntersectionObserver(([entry]) => setNearby(entry.isIntersecting), {
+      rootMargin: "1200px 0px",
+    });
+    observer.observe(section.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!nearby || open || !count) return;
+
+    // Skip photos passed over during rapid swipes. The open lightbox manages its own neighbors.
+    const timer = window.setTimeout(() => {
+      preloadPhoto(lightboxSources(slides[current], window.innerWidth, window.innerHeight));
+      // At narrow widths the two hidden cards are already loaded ahead of the visible three.
+      if (count >= 5 && window.matchMedia("(max-width: 960px)").matches) return;
+      for (const index of upcomingCards(current, count)) {
+        preloadPhoto({ ...galleryCardSources(images[index]), sizes: cardSizes });
+      }
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [nearby, open, count, slides, current, images]);
 
   function move(by: number) {
     setPosition((value) => value + by);
@@ -79,7 +122,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
   }
 
   return (
-    <section aria-labelledby="gallery-title" className={styles.gallery} id="gallery">
+    <section aria-labelledby="gallery-title" className={styles.gallery} id="gallery" ref={section}>
       <h2 id="gallery-title">{t("gallery.heading")}</h2>
       {!count ? (
         <p>{t("gallery.noImages")}</p>
@@ -128,6 +171,7 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
                       alt=""
                       className={styles.photo}
                       draggable={false}
+                      loading={nearby ? "eager" : "lazy"}
                       src={photo.src}
                     />
                   </picture>
@@ -157,13 +201,22 @@ export default function Gallery({ images }: { images: GalleryImage[] }) {
           )}
           <Lightbox
             captions={{ descriptionTextAlign: "center" }}
-            carousel={{ finite: count === 1, preload: 1 }}
+            carousel={{ finite: count === 1, padding: lightboxPadding, preload: 1 }}
             close={() => setOpen(false)}
             controller={{ closeOnBackdropClick: true }}
             index={current}
             open={open}
             plugins={[Captions]}
             slides={slides}
+            styles={{
+              captionsDescriptionContainer: {
+                display: "grid",
+                placeItems: "center",
+                minHeight: "3.5rem",
+                padding: "0.75rem 1rem",
+              },
+              captionsDescription: { lineHeight: 1.4, margin: 0, textAlign: "center" },
+            }}
             labels={{
               Previous: t("gallery.previous"),
               Next: t("gallery.next"),

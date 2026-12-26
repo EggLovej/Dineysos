@@ -35,6 +35,14 @@ export function galleryCards(position: number, count: number) {
   }));
 }
 
+// The next move can expose one new card on either side of the mounted fan.
+export function upcomingCards(current: number, count: number) {
+  const mounted = galleryCards(current, count).length;
+  if (mounted === count) return [];
+  const distance = (mounted + 1) / 2;
+  return [...new Set([(current + distance) % count, (current - distance + count) % count])];
+}
+
 // Sanity can generate the final browser format and size in one CDN request.
 function rendition(src: string, width: number, card: boolean) {
   const url = new URL(src);
@@ -57,7 +65,8 @@ export function galleryCardSources({ imageUrl, width, height }: GalleryImage) {
 
 export function gallerySlide(image: GalleryImage, locale: "de" | "en") {
   const { imageUrl, width, height } = image;
-  const description = image.description?.[locale];
+  // The lightbox turns newlines into line breaks, including empty lines from the CMS.
+  const description = image.description?.[locale]?.trim();
   const maxWidth = Math.min(width, 2048);
   const variants = [...[640, 960, 1440].filter((w) => w < maxWidth), maxWidth];
   return {
@@ -71,5 +80,25 @@ export function gallerySlide(image: GalleryImage, locale: "de" | "en") {
       width: w,
       height: Math.round((w * height) / width),
     })),
+  };
+}
+
+export const lightboxPadding = 16;
+
+// Match the lightbox's contain fit so the browser chooses the same responsive image.
+export function lightboxSources(
+  slide: ReturnType<typeof gallerySlide>,
+  viewportWidth: number,
+  viewportHeight: number
+) {
+  const availableHeight = viewportHeight - 2 * lightboxPadding;
+  const width = Math.min(
+    viewportWidth - 2 * lightboxPadding,
+    (availableHeight * slide.width) / slide.height
+  );
+  return {
+    src: slide.src,
+    srcSet: slide.srcSet.map(({ src, width }) => `${src} ${width}w`).join(", "),
+    sizes: `${Math.max(1, Math.round(width))}px`,
   };
 }
