@@ -28,7 +28,11 @@ export default function FeedbackPage() {
   if (submitted)
     return (
       <>
-        <SeoHead description={seoConfig.feedback.description} title={seoConfig.feedback.title} />
+        <SeoHead
+          noindex
+          description={seoConfig.feedback.description}
+          title={seoConfig.feedback.title}
+        />
         <div className="base-container">
           <div className={styles.page}>
             <p>Thank you for your feedback!</p>
@@ -40,7 +44,11 @@ export default function FeedbackPage() {
 
   return (
     <>
-      <SeoHead description={seoConfig.feedback.description} title={seoConfig.feedback.title} />
+      <SeoHead
+        noindex
+        description={seoConfig.feedback.description}
+        title={seoConfig.feedback.title}
+      />
       <div className="base-container">
         <div className={styles.page}>
           <h2>{t("feedback.title")}</h2>

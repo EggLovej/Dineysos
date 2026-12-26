@@ -24,7 +24,7 @@ export default function EventsPage({ events }: EventsPageProps) {
       <SeoHead description={seoConfig.pastEvents.description} title={seoConfig.pastEvents.title} />
       <div className={styles.page}>
         <div className="base-container">
-          <h2>{t("events.past")}</h2>
+          <h1>{t("events.past")}</h1>
           <div className={styles.grid}>
             {events.map((event) => (
               <Link

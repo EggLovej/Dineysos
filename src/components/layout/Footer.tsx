@@ -56,6 +56,9 @@ export default function Footer() {
         <nav aria-label={t("legal.navigation")} className={styles.legal}>
           <ul>
             <li>
+              <Link href="/events/past">{t("events.past")}</Link>
+            </li>
+            <li>
               <Link href="/agb">{t("legal.terms.label")}</Link>
             </li>
             <li>

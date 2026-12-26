@@ -2,7 +2,10 @@
     padding-top: 80px;
 }
 
-.page h2 {
+.page h1 {
+    margin: 0.83em 0 2rem;
+    color: var(--orange);
+    font-size: clamp(2rem, 2.5vw, 3rem);
     text-align: center;
 }
 

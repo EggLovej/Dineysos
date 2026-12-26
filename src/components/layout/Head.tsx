@@ -5,6 +5,8 @@ type SeoHeadProps = {
   title: { de: string; en: string };
   description: { de: string; en: string };
   imageUrl?: string;
+  /** Keep the page out of search engines (error and feedback pages). */
+  noindex?: boolean;
 };
 
 const SITE_URL = "https://dineysos.com";
@@ -25,6 +27,7 @@ export default function SeoHead({
   title,
   description,
   imageUrl = `${SITE_URL}/images/icons/og-default.png`,
+  noindex = false,
 }: SeoHeadProps) {
   const { locale, asPath } = useRouter();
   const safeLocale = locale === "de" ? "de" : "en";
@@ -45,7 +48,7 @@ export default function SeoHead({
       <link href="/favicon.ico" rel="icon" />
 
       {/* SEO Indexing */}
-      <meta content="index, follow" name="robots" />
+      <meta content={noindex ? "noindex, follow" : "index, follow"} name="robots" />
 
       {/* Open Graph */}
       <meta content="website" property="og:type" />
@@ -63,12 +66,12 @@ export default function SeoHead({
       <meta content={imageUrl} name="twitter:image" />
 
       {/* Canonical: the URL of this page in the current locale */}
-      <link href={url} rel="canonical" />
+      {!noindex && <link href={url} rel="canonical" />}
 
       {/* Hreflang: one entry per locale plus x-default pointing at the default locale */}
-      <link href={localizedUrl("de", path)} hrefLang="de" rel="alternate" />
-      <link href={localizedUrl("en", path)} hrefLang="en" rel="alternate" />
-      <link href={localizedUrl("de", path)} hrefLang="x-default" rel="alternate" />
+      {!noindex && <link href={localizedUrl("de", path)} hrefLang="de" rel="alternate" />}
+      {!noindex && <link href={localizedUrl("en", path)} hrefLang="en" rel="alternate" />}
+      {!noindex && <link href={localizedUrl("de", path)} hrefLang="x-default" rel="alternate" />}
     </Head>
   );
 }

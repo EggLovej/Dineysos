@@ -12,7 +12,8 @@ function localizedUrls(path) {
 module.exports = {
   siteUrl: SITE_URL,
   generateRobotsTxt: true,
-  exclude: ["/404", "/*/404"],
+  // Feedback forms are for guests with the link; they are also marked noindex.
+  exclude: ["/404", "/*/404", "/feedback", "/feedback/*", "/*/feedback", "/*/feedback/*"],
   transform: async (config, path) => {
     const { basePath, de, en } = localizedUrls(path);
 
