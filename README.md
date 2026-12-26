@@ -14,7 +14,7 @@ The site is built as a multilingual Next.js application with CMS-backed event co
 - **Database:** Supabase for brochure leads and feedback submissions
 - **Email:** Resend for brochure delivery and admin notifications
 - **Bot protection:** Cloudflare Turnstile + honeypot field
-- **UI/media:** next/image, Splide carousel, yet-another-react-lightbox, Framer Motion
+- **UI/media:** next/image, responsive photo gallery with Sanity CDN renditions, yet-another-react-lightbox, Framer Motion
 - **SEO/analytics:** custom SEO component, JSON-LD event schema, next-sitemap, Vercel Analytics, Vercel Speed Insights
 - **Tooling:** ESLint, Prettier, TypeScript
 
